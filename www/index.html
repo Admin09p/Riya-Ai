@@ -1,0 +1,134 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RIYA AI</title><style>
+*{box-sizing:border-box;font-family:sans-serif}body{margin:0;background:#120826;color:#fff}
+header{padding:16px;font-size:22px;font-weight:bold;color:#d8b4fe}
+.page{display:none;padding:16px 16px 90px}.page.on{display:block}
+.card{background:#241047;border:1px solid #7c3aed;border-radius:16px;padding:16px;margin:12px 0}
+input,select,textarea{width:100%;padding:13px;margin:8px 0;border-radius:12px;border:1px solid #7c3aed;background:#1b0b38;color:#fff}
+button{background:#7c3aed;color:#fff;border:0;padding:13px 18px;border-radius:14px;font-size:16px;margin:5px 0}
+.mic{width:130px;height:130px;border-radius:50%;font-size:50px;display:block;margin:30px auto;background:radial-gradient(circle,#c084fc,#6d28d9)}
+nav{position:fixed;bottom:0;left:0;right:0;background:#1b0b38;display:flex;justify-content:space-around;padding:12px}
+nav button{background:none;font-size:14px}.msg{padding:12px;border-radius:14px;margin:8px 0;background:#2e1065}
+.me{background:#6d28d9;text-align:right}a{color:#c084fc}img,canvas,iframe{max-width:100%;border-radius:12px}
+</style></head><body>
+<header>RIYA AI</header>
+
+<div id="home" class="page on">
+<p id="greet" style="text-align:center"></p>
+<button class="mic" onclick="talk()">🎤</button>
+<p id="status" style="text-align:center">Tap to Talk</p>
+<input id="ask" placeholder="Ask me anything...">
+<button onclick="sendAsk()">Send</button>
+<div class="card" onclick="show('forge')">🌐 Build a website</div>
+<div class="card" onclick="show('sketch')">✏️ Sketch a photo</div>
+<div class="card" onclick="talk()">📞 Talk to RIYA</div>
+</div>
+
+<div id="chat" class="page"><h2>Chat with Riya</h2><div id="msgs"></div>
+<input id="chatIn" placeholder="Write message..."><button onclick="sendChat()">Send</button></div>
+
+<div id="history" class="page"><h2>History</h2><div id="hist"></div>
+<button onclick="localStorage.removeItem('hist');renderHist()">Clear history</button></div>
+
+<div id="forge" class="page"><h2>Website Forge</h2>
+<textarea id="webPrompt" placeholder="Kemon website chao? Jemon: ekta cafe website"></textarea>
+<button onclick="makeWeb()">Build website</button><div id="webOut"></div><h3>My websites</h3><div id="myWebs"></div></div>
+
+<div id="sketch" class="page"><h2>Sketch a photo</h2>
+<input type="file" accept="image/*" onchange="makeSketch(event)"><canvas id="cv"></canvas></div>
+
+<div id="settings" class="page"><h2>Settings</h2>
+<div class="card"><h3>Login</h3><input id="email" placeholder="Your Gmail">
+<button onclick="login()">Login</button><p id="loginMsg"></p></div>
+<div class="card"><h3>Connect API</h3>
+<label>Gemini API Key</label><input id="kGemini" type="password">
+<a href="https://aistudio.google.com/apikey" target="_blank">Get a free Gemini key</a>
+<label>Groq API Key</label><input id="kGroq" type="password">
+<a href="https://console.groq.com/keys" target="_blank">Get a free Groq key</a>
+<label>ElevenLabs API Key</label><input id="kEleven" type="password">
+<a href="https://elevenlabs.io/app/settings/api-keys" target="_blank">Get ElevenLabs key</a>
+<button onclick="saveKeys()">Save API Keys</button><p id="keyMsg"></p></div>
+<div class="card"><h3>Voice & language</h3>
+<label>Call me</label><input id="callMe" placeholder="Boss / Sir / Rahat Sir">
+<label>Language</label><select id="lang"><option value="auto">Auto</option>
+<option value="bn">Bengali</option><option value="en">English</option></select>
+<label>Voice</label><select id="voice"><option value="female">Female</option>
+<option value="male">Male</option><option value="auto">Auto</option></select>
+<label>Personality</label><select id="person"><option>Friendly</option><option>Normal</option>
+<option>Professional</option><option>Funny</option><option>Teacher</option><option>Developer</option></select>
+<button onclick="saveSet()">Save settings</button></div>
+<div class="card" id="adminBox" style="display:none"><h3>Admin Panel</h3>
+<p id="adminInfo"></p><textarea id="notice" placeholder="Notice for all users"></textarea>
+<button onclick="sendNotice()">Send notice</button></div>
+</div>
+
+<nav><button onclick="show('home')">Home</button><button onclick="show('chat')">Chat</button>
+<button onclick="talk()">🎤</button><button onclick="show('history')">History</button>
+<button onclick="show('settings')">Settings</button></nav>
+
+<script>
+const $=id=>document.getElementById(id);
+function show(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));$(id).classList.add('on');renderHist();renderWebs()}
+function greet(){let h=new Date().getHours(),n=localStorage.callMe||'Boss';
+let g=h<12?'শুভ সকাল':h<18?'শুভ বিকাল':'শুভ সন্ধ্যা';$('greet').textContent='Hello '+n+', '+g}
+function login(){let e=$('email').value.trim();if(!e)return;
+if(!localStorage.adminEmail)localStorage.adminEmail=e;localStorage.email=e;
+$('loginMsg').textContent='Logged in: '+e;checkAdmin()}
+function checkAdmin(){if(localStorage.email&&localStorage.email===localStorage.adminEmail){
+$('adminBox').style.display='block';$('adminInfo').textContent='Admin: '+localStorage.email}}
+function sendNotice(){alert('Notice: '+$('notice').value)}
+function saveKeys(){localStorage.kGemini=$('kGemini').value.trim();localStorage.kGroq=$('kGroq').value.trim();
+localStorage.kEleven=$('kEleven').value.trim();$('keyMsg').textContent='✅ Saved'}
+function saveSet(){localStorage.callMe=$('callMe').value;localStorage.lang=$('lang').value;
+localStorage.voice=$('voice').value;localStorage.person=$('person').value;greet();alert('Saved')}
+async function askAI(text){
+let sys='You are Riya, a helpful AI assistant. Personality: '+(localStorage.person||'Friendly')+
+'. Call the user '+(localStorage.callMe||'Boss')+'. Reply in the user language, Bengali or English.';
+if(localStorage.kGemini){let r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key='+localStorage.kGemini,
+{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:sys+'\nUser: '+text}]}]})});
+let d=await r.json();return d.candidates[0].content.parts[0].text}
+if(localStorage.kGroq){let r=await fetch('https://api.groq.com/openai/v1/chat/completions',
+{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+localStorage.kGroq},
+body:JSON.stringify({model:'llama-3.3-70b-versatile',messages:[{role:'system',content:sys},{role:'user',content:text}]})});
+let d=await r.json();return d.choices[0].message.content}
+return 'Age Settings e giye Gemini ba Groq API Key bosao, '+(localStorage.callMe||'Boss')}
+function addMsg(t,me){let d=document.createElement('div');d.className='msg'+(me?' me':'');d.textContent=t;$('msgs').appendChild(d);
+let h=JSON.parse(localStorage.hist||'[]');h.push(t);localStorage.hist=JSON.stringify(h)}
+async function reply(text){addMsg(text,1);$('status').textContent='Riya is thinking...';
+try{let a=await askAI(text);addMsg(a,0);speak(a)}catch(e){addMsg('Error: API Key thik ache kina dekho',0)}
+$('status').textContent='Tap to Talk'}
+function sendChat(){let t=$('chatIn').value;if(t){$('chatIn').value='';reply(t)}}
+function sendAsk(){let t=$('ask').value;if(t){show('chat');$('ask').value='';reply(t)}}
+function talk(){let SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR){alert('Voice ekhane cholbe na, likhe bolo');return}
+let r=new SR();r.lang=localStorage.lang==='en'?'en-US':'bn-BD';$('status').textContent='Riya is listening...';
+r.onresult=e=>{show('chat');reply(e.results[0][0].transcript)};r.start()}
+async function speak(text){$('status').textContent='Riya is speaking...';
+if(localStorage.kEleven){try{let vid=localStorage.voice==='male'?'pNInz6obpgDQGcFmaJgB':'21m00Tcm4TlvDq8ikWAM';
+let r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+vid,{method:'POST',
+headers:{'Content-Type':'application/json','xi-api-key':localStorage.kEleven},
+body:JSON.stringify({text:text,model_id:'eleven_multilingual_v2'})});
+let b=await r.blob();new Audio(URL.createObjectURL(b)).play();return}catch(e){}}
+let u=new SpeechSynthesisUtterance(text);u.lang=/[\u0980-\u09FF]/.test(text)?'bn-BD':'en-US';speechSynthesis.speak(u)}
+function renderHist(){$('hist').innerHTML=JSON.parse(localStorage.hist||'[]').map(x=>'<div class="msg">'+x+'</div>').join('')}
+async function makeWeb(){$('webOut').textContent='Building...';
+let html=await askAI('Return ONLY one complete HTML file, no explanation, for this website: '+$('webPrompt').value);
+html=html.replace(/```html|```/g,'');let w=JSON.parse(localStorage.webs||'[]');
+w.push({name:$('webPrompt').value,date:new Date().toLocaleString(),html:html});
+localStorage.webs=JSON.stringify(w);previewWeb(w.length-1);renderWebs()}
+function previewWeb(i){let w=JSON.parse(localStorage.webs||'[]')[i];
+$('webOut').innerHTML='<iframe height="400"></iframe><br><button onclick="downWeb('+i+')">Download</button>';
+document.querySelector('#webOut iframe').srcdoc=w.html}
+function downWeb(i){let w=JSON.parse(localStorage.webs||'[]')[i];
+let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([w.html],{type:'text/html'}));
+a.download='riya-website.html';a.click()}
+function renderWebs(){let w=JSON.parse(localStorage.webs||'[]');
+$('myWebs').innerHTML=w.map((x,i)=>'<div class="card" onclick="previewWeb('+i+')">'+x.name+'<br>'+x.date+'</div>').join('')}
+function makeSketch(e){let img=new Image();img.onload=()=>{let c=$('cv');c.width=img.width;c.height=img.height;
+let x=c.getContext('2d');x.filter='grayscale(1) contrast(1.4) brightness(1.1)';x.drawImage(img,0,0)};
+img.src=URL.createObjectURL(e.target.files[0])}
+window.onload=()=>{greet();checkAdmin();$('kGemini').value=localStorage.kGemini||'';
+$('kGroq').value=localStorage.kGroq||'';$('kEleven').value=localStorage.kEleven||'';
+$('callMe').value=localStorage.callMe||'';renderHist();renderWebs()}
+</script></body></html>
